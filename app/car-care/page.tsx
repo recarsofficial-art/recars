@@ -173,6 +173,13 @@ export default function CarCarePage() {
       .catch((err) => console.warn('Could not load dynamic PPF packages, using defaults:', err));
   }, []);
 
+  useEffect(() => {
+    if (user) {
+      if (!fullName && user.name) setFullName(user.name);
+      if (!mobileNumber && user.phone) setMobileNumber(user.phone);
+    }
+  }, [user]);
+
   const handleAvailOffer = (pkg: PPFSpecificationPackage) => {
     setSelectedPackage(pkg);
     if (!selectedServices.includes('Paint Protection Film (PPF)')) {
@@ -183,7 +190,7 @@ export default function CarCarePage() {
     );
     const formElement = document.getElementById('enquiry-form');
     if (formElement) {
-      formElement.scrollIntoView({ behavior: 'smooth' });
+      formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -203,7 +210,7 @@ export default function CarCarePage() {
     }
     const formElement = document.getElementById('enquiry-form');
     if (formElement) {
-      formElement.scrollIntoView({ behavior: 'smooth' });
+      formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -654,7 +661,7 @@ export default function CarCarePage() {
       </section>
 
       {/* Enquiry Form Section */}
-      <section id="enquiry-form" className="py-16 bg-white border-t border-gray-200">
+      <section id="enquiry-form" className="py-16 bg-white border-t border-gray-200 scroll-mt-24">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-[#F8F9FA] border border-gray-200 rounded-3xl p-6 sm:p-10 shadow-sm">
             <div className="text-center max-w-xl mx-auto mb-8">
@@ -707,7 +714,15 @@ export default function CarCarePage() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form
+                onSubmit={handleSubmit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+                    e.preventDefault();
+                  }
+                }}
+                className="space-y-6"
+              >
                 {submitError && (
                   <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -794,7 +809,7 @@ export default function CarCarePage() {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="e.g. Rahul Sharma"
-                        className="w-full pl-10 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                        className="w-full pl-10 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-black placeholder:text-gray-400 [color-scheme:light] focus:outline-none focus:border-[#E5325C]"
                       />
                     </div>
                   </div>
@@ -814,7 +829,7 @@ export default function CarCarePage() {
                         value={mobileNumber}
                         onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, ''))}
                         placeholder="98765 43210"
-                        className="w-full pl-12 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                        className="w-full pl-12 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-black placeholder:text-gray-400 [color-scheme:light] focus:outline-none focus:border-[#E5325C]"
                       />
                     </div>
                   </div>
@@ -834,7 +849,7 @@ export default function CarCarePage() {
                         value={vehicleBrand}
                         onChange={(e) => setVehicleBrand(e.target.value)}
                         placeholder="e.g. Hyundai, Tata, Kia"
-                        className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                        className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-black placeholder:text-gray-400 [color-scheme:light] focus:outline-none focus:border-[#E5325C]"
                       />
                       <datalist id="brand-list">
                         {MAKES.map((m) => (
@@ -854,7 +869,7 @@ export default function CarCarePage() {
                       value={vehicleModel}
                       onChange={(e) => setVehicleModel(e.target.value)}
                       placeholder="e.g. Creta, Harrier, Seltos"
-                      className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                      className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-black placeholder:text-gray-400 [color-scheme:light] focus:outline-none focus:border-[#E5325C]"
                     />
                   </div>
 
@@ -865,10 +880,10 @@ export default function CarCarePage() {
                     <select
                       value={vehicleYear}
                       onChange={(e) => setVehicleYear(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                      className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-black [color-scheme:light] focus:outline-none focus:border-[#E5325C]"
                     >
                       {Array.from({ length: 15 }, (_, i) => 2026 - i).map((yr) => (
-                        <option key={yr} value={yr}>
+                        <option key={yr} value={yr} className="text-black bg-white font-medium">
                           {yr}
                         </option>
                       ))}
@@ -889,7 +904,7 @@ export default function CarCarePage() {
                         value={preferredLocation}
                         onChange={(e) => setPreferredLocation(e.target.value)}
                         placeholder="e.g. Warangal Studio / Hanamkonda Doorstep"
-                        className="w-full pl-10 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                        className="w-full pl-10 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-black placeholder:text-gray-400 [color-scheme:light] focus:outline-none focus:border-[#E5325C]"
                       />
                     </div>
                   </div>
@@ -905,7 +920,7 @@ export default function CarCarePage() {
                         value={preferredDate}
                         onChange={(e) => setPreferredDate(e.target.value)}
                         min={minDate || undefined}
-                        className="w-full pl-10 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                        className="w-full pl-10 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-black [color-scheme:light] [&::-webkit-datetime-edit]:text-black [&::-webkit-datetime-edit-fields-wrapper]:text-black [&::-webkit-datetime-edit-text]:text-black [&::-webkit-datetime-edit-month-field]:text-black [&::-webkit-datetime-edit-day-field]:text-black [&::-webkit-datetime-edit-year-field]:text-black [&::-webkit-calendar-picker-indicator]:opacity-100 focus:outline-none focus:border-[#E5325C]"
                       />
                     </div>
                   </div>
@@ -921,7 +936,7 @@ export default function CarCarePage() {
                     value={additionalRequirements}
                     onChange={(e) => setAdditionalRequirements(e.target.value)}
                     placeholder="e.g. Matte finish PPF preference, doorstep pick-up inquiry, deep scratch inspection..."
-                    className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs text-[#101216] focus:outline-none focus:border-[#E5325C]"
+                    className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-black placeholder:text-gray-400 [color-scheme:light] focus:outline-none focus:border-[#E5325C]"
                   />
                 </div>
 
