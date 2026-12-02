@@ -158,7 +158,28 @@ CREATE TABLE IF NOT EXISTS public.uploaded_images (
 );
 CREATE INDEX IF NOT EXISTS idx_uploaded_images_created_at ON public.uploaded_images(created_at DESC);
 
--- Row Level Security (RLS)
+-- 8. AUTH OTP CHALLENGES & ACCOUNT DELETION AUDIT
+CREATE TABLE IF NOT EXISTS public.auth_otps (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    identifier TEXT NOT NULL,
+    otp_hash TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT 'login',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TIMESTAMPTZ NOT NULL,
+    consumed BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_auth_otps_identifier ON public.auth_otps(identifier, purpose, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.deleted_accounts (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    customer_id TEXT,
+    identifier_hash TEXT NOT NULL,
+    reason TEXT,
+    deleted_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Row Level Security (RLS) - Deny Direct Client Access to PII Tables
 ALTER TABLE public.cars ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.customer_cars ENABLE ROW LEVEL SECURITY;
@@ -166,33 +187,66 @@ ALTER TABLE public.car_inquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.test_drives ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wishlists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.uploaded_images ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.auth_otps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.deleted_accounts ENABLE ROW LEVEL SECURITY;
 
--- Role Grants
+-- Least-Privilege Grants: Only server roles manage PII; anon/authenticated only read public published cars
 GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated, PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated, PUBLIC;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
 
--- Policies
+GRANT SELECT ON public.cars TO anon, authenticated;
+
+-- Drop legacy overly permissive policies
 DROP POLICY IF EXISTS "Allow public read access to cars" ON public.cars;
-CREATE POLICY "Allow public read access to cars" ON public.cars FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Allow write access to cars" ON public.cars;
-CREATE POLICY "Allow write access to cars" ON public.cars FOR ALL USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow all access to customers" ON public.customers;
-CREATE POLICY "Allow all access to customers" ON public.customers FOR ALL USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow all access to customer_cars" ON public.customer_cars;
-CREATE POLICY "Allow all access to customer_cars" ON public.customer_cars FOR ALL USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow all access to car_inquiries" ON public.car_inquiries;
-CREATE POLICY "Allow all access to car_inquiries" ON public.car_inquiries FOR ALL USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow all access to test_drives" ON public.test_drives;
-CREATE POLICY "Allow all access to test_drives" ON public.test_drives FOR ALL USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow all access to wishlists" ON public.wishlists;
-CREATE POLICY "Allow all access to wishlists" ON public.wishlists FOR ALL USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Allow all access to uploaded_images" ON public.uploaded_images;
-CREATE POLICY "Allow all access to uploaded_images" ON public.uploaded_images FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow public read published cars" ON public.cars;
+CREATE POLICY "Allow public read published cars" ON public.cars
+  FOR SELECT TO anon, authenticated
+  USING (COALESCE(listing_status, 'Published') = 'Published');
+
+-- Harden any dynamically-created auxiliary tables & Supabase Storage policies when present
+DO $$
+DECLARE
+  tbl TEXT;
+  extra_tables TEXT[] := ARRAY[
+    'pdi_bookings',
+    'car_care_enquiries',
+    'negotiations',
+    'car_finder_requests',
+    'dealers',
+    'settings',
+    'ppf_packages',
+    'email_notifications',
+    'vehicle_views',
+    'device_tokens'
+  ];
+BEGIN
+  FOREACH tbl IN ARRAY extra_tables LOOP
+    IF to_regclass('public.' || tbl) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
+    END IF;
+  END LOOP;
+
+  IF to_regclass('public.ppf_packages') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON public.ppf_packages TO anon, authenticated';
+    EXECUTE 'DROP POLICY IF EXISTS "Allow public read ppf packages" ON public.ppf_packages';
+    EXECUTE 'CREATE POLICY "Allow public read ppf packages" ON public.ppf_packages FOR SELECT TO anon, authenticated USING (true)';
+  END IF;
+
+  IF to_regclass('storage.objects') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS "Allow Delete to car-images" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Allow Updates to car-images" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Allow Uploads to car-images" ON storage.objects';
+  END IF;
+END $$;
+
 

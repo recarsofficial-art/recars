@@ -18,14 +18,23 @@ export async function GET(request: Request) {
       total: customers.length,
       customers,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Internal server error';
     console.error('Error fetching customers from Supabase:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const admin = await verifyAdminRequest(request);
+    if (!admin) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Admin authentication required to modify customer records.' },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
     if (!body || (!body.name && !body.phone && !body.email)) {
       return NextResponse.json(
@@ -40,8 +49,9 @@ export async function POST(request: Request) {
       customerId: id,
       message: 'Customer saved to Supabase successfully',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Internal server error';
     console.error('Error saving customer to Supabase:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

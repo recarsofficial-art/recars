@@ -56,6 +56,14 @@ ios/App/DerivedData/
 *.aab
 *.jks
 *.keystore
+keystore.properties
+android/keystore.properties
 scratch/
 .cloudflare-audit/
+.vercel/
+release/
+mobile-dist/
+service-account*.json
+public/uploads/*
+!public/uploads/.gitkeep
 

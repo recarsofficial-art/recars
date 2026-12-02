@@ -5,38 +5,89 @@ import { AuthUser } from './types';
 
 interface AuthContextType {
   user: AuthUser | null;
+  authToken: string | null;
   isAuthModalOpen: boolean;
   authMode: 'login' | 'signup';
   openLogin: () => void;
   openSignup: () => void;
   closeAuthModal: () => void;
-  login: (phoneOrEmail: string, otpOrPass?: string) => Promise<{ success: boolean; message?: string }>;
-  signup: (data: { name: string; phone: string; email: string; city: string }) => Promise<{ success: boolean; message?: string }>;
+  sendOtp: (
+    phoneOrEmail: string,
+    purpose?: 'login' | 'delete_account'
+  ) => Promise<{ success: boolean; message?: string }>;
+  login: (
+    phoneOrEmail: string,
+    otp?: string,
+    firebaseIdToken?: string
+  ) => Promise<{ success: boolean; message?: string }>;
+  signup: (data: {
+    name: string;
+    phone: string;
+    email: string;
+    city: string;
+    otp?: string;
+    firebaseIdToken?: string;
+  }) => Promise<{ success: boolean; message?: string }>;
   loginWithGoogle: () => Promise<{ success: boolean; message?: string }>;
   loginWithApple: () => Promise<{ success: boolean; message?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_STORAGE_KEY = 'recars_authenticated_user';
+const AUTH_TOKEN_KEY = 'recars_auth_token';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    let active = true;
+    let storedToken: string | null = null;
     try {
-      const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (stored) {
-        setUser(JSON.parse(stored));
+      const storedUser = localStorage.getItem(AUTH_STORAGE_KEY);
+      storedToken = localStorage.getItem(AUTH_TOKEN_KEY);
+      if (storedUser && storedToken) {
+        setUser(JSON.parse(storedUser));
+        setAuthToken(storedToken);
+      } else if (storedUser && !storedToken) {
+        // Legacy unverified localStorage-only user must re-authenticate
+        localStorage.removeItem(AUTH_STORAGE_KEY);
       }
     } catch {
       // ignore
     }
+
+    // Verify authoritative session with backend
+    if (storedToken) {
+      fetch('/api/auth', {
+        headers: { Authorization: `Bearer ${storedToken}` },
+        credentials: 'include',
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data) return;
+          if (data.authenticated === false) {
+            setUser(null);
+            setAuthToken(null);
+            localStorage.removeItem(AUTH_STORAGE_KEY);
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+          } else if (data.authenticated && data.user) {
+            setUser(data.user);
+            localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data.user));
+          }
+        })
+        .catch(() => {
+          // Offline tolerance: keep token until network check completes
+        });
+    }
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const openLogin = () => {
@@ -53,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsAuthModalOpen(false);
   };
 
-  const safeErrorMessage = (msg?: string, fallback = 'Login is temporarily unavailable. Please try again shortly.'): string => {
+  const safeErrorMessage = (msg?: string, fallback = 'Authentication is temporarily unavailable. Please try again.'): string => {
     if (!msg) return fallback;
     const lower = msg.toLowerCase();
     if (
@@ -70,91 +121,196 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lower.includes('503') ||
       lower.includes('internal server')
     ) {
-      return 'Login is temporarily unavailable. Please try again shortly.';
+      return fallback;
     }
     return msg;
   };
 
-  const login = async (phoneOrEmail: string, otpOrPass?: string) => {
-    try {
-      const res = await fetch('/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', phoneOrEmail, otp: otpOrPass }),
-      });
-      const data = await res.json();
-      if (data.success && data.user) {
-        setUser(data.user);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data.user));
-        setIsAuthModalOpen(false);
-        return { success: true };
-      }
-      return { success: false, message: safeErrorMessage(data.error, 'Login failed. Please check your credentials.') };
-    } catch (e: any) {
-      return { success: false, message: safeErrorMessage(e?.message) };
+  const persistSession = (nextUser: AuthUser, token?: string) => {
+    setUser(nextUser);
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextUser));
+    if (token) {
+      setAuthToken(token);
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
     }
   };
 
-  const signup = async (formData: { name: string; phone: string; email: string; city: string }) => {
+  const sendOtp = async (phoneOrEmail: string, purpose: 'login' | 'delete_account' = 'login') => {
     try {
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_otp', phoneOrEmail, purpose }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        return { success: true, message: data.message };
+      }
+      return { success: false, message: data.error || 'Could not send verification code.' };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : undefined;
+      return { success: false, message: safeErrorMessage(msg, 'Unable to send verification code right now.') };
+    }
+  };
+
+  const login = async (phoneOrEmail: string, otp?: string, firebaseIdToken?: string) => {
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'login', phoneOrEmail, otp, firebaseIdToken }),
+      });
+      const data = await res.json();
+      if (data.success && data.user && data.token) {
+        persistSession(data.user, data.token);
+        setIsAuthModalOpen(false);
+        return { success: true };
+      }
+      return { success: false, message: safeErrorMessage(data.error, 'Login failed. Please verify your code.') };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : undefined;
+      return { success: false, message: safeErrorMessage(msg) };
+    }
+  };
+
+  const signup = async (formData: {
+    name: string;
+    phone: string;
+    email: string;
+    city: string;
+    otp?: string;
+    firebaseIdToken?: string;
+  }) => {
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ action: 'signup', ...formData }),
       });
       const data = await res.json();
-      if (data.success && data.user) {
-        setUser(data.user);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data.user));
+      if (data.success && data.user && data.token) {
+        persistSession(data.user, data.token);
         setIsAuthModalOpen(false);
         return { success: true };
       }
       return { success: false, message: safeErrorMessage(data.error, 'Signup failed. Please try again.') };
-    } catch (e: any) {
-      return { success: false, message: safeErrorMessage(e?.message, 'Signup is temporarily unavailable. Please try again shortly.') };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : undefined;
+      return { success: false, message: safeErrorMessage(msg, 'Signup is temporarily unavailable.') };
     }
   };
 
   const loginWithGoogle = async () => {
     try {
-      const { signInWithPopup } = await import('firebase/auth');
-      const { auth, googleProvider } = await import('./firebase');
+      const { Capacitor } = await import('@capacitor/core');
+      const isNative = Capacitor.isNativePlatform();
 
-      const cred = await signInWithPopup(auth, googleProvider);
-      const googleUser = cred.user;
+      let idToken = '';
+      let firebaseIdToken = '';
+
+      if (isNative) {
+        try {
+          const { SocialLogin } = await import('@capgo/capacitor-social-login');
+          const googleClientId = '1050261472123-i5310up0rkp01ukjvi5img71ojbhnnt0.apps.googleusercontent.com';
+          await SocialLogin.initialize({
+            google: {
+              webClientId: googleClientId,
+              iOSClientId: googleClientId,
+              iOSServerClientId: googleClientId,
+              mode: 'online',
+            },
+          });
+          const res = await SocialLogin.login({
+            provider: 'google',
+            options: {
+              scopes: ['email', 'profile'],
+            },
+          });
+
+          if (res?.result && 'idToken' in res.result && res.result.idToken) {
+            idToken = res.result.idToken;
+          }
+        } catch (nativeErr: any) {
+          console.warn('Native Google Auth note:', nativeErr);
+          const msg = (nativeErr?.message || String(nativeErr) || '').toLowerCase();
+          if (msg.includes('cancel') || nativeErr?.code === 'USER_CANCELLED' || msg.includes('16:')) {
+            return { success: false, message: 'Google sign in was cancelled.' };
+          }
+          if (msg.includes('10:') || msg.includes('developer_error')) {
+            return {
+              success: false,
+              message: 'Google Sign-In configuration is being synced. Please sign in with your verified email.',
+            };
+          }
+          if (nativeErr === 0 || msg === '0' || msg.includes('no credential') || msg.includes('no presenting view controller')) {
+            return {
+              success: false,
+              message: 'Please ensure a Google account is active in device Settings, or sign in via email.',
+            };
+          }
+          return { success: false, message: safeErrorMessage(msg, 'Google sign in is temporarily unavailable.') };
+        }
+      } else {
+        const { signInWithPopup, GoogleAuthProvider } = await import('firebase/auth');
+        const { auth, googleProvider } = await import('./firebase');
+
+        const cred = await signInWithPopup(auth, googleProvider);
+        const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+        idToken = oauthCred?.idToken || '';
+        firebaseIdToken = await cred.user.getIdToken();
+      }
+
+      if (!idToken && !firebaseIdToken) {
+        return { success: false, message: 'Google sign in could not retrieve a verified token. Please try again.' };
+      }
 
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           action: 'google',
-          name: googleUser.displayName || '',
-          email: googleUser.email || '',
-          phone: googleUser.phoneNumber || '',
+          idToken,
+          firebaseIdToken,
         }),
       });
 
       const data = await res.json();
-      if (data.success && data.user) {
-        setUser(data.user);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data.user));
+      if (data.success && data.user && data.token) {
+        persistSession(data.user, data.token);
         setIsAuthModalOpen(false);
         return { success: true };
       }
       return { success: false, message: safeErrorMessage(data.error, 'Google sign in failed. Please try again.') };
     } catch (e: any) {
-      console.error('Google Auth Error:', e);
-      return { success: false, message: safeErrorMessage(e?.message, 'Google sign in cancelled or failed.') };
+      console.warn('Google Auth Handled Error:', e);
+      const msg = (e?.message || String(e) || '').toLowerCase();
+      if (
+        msg.includes('popup-closed-by-user') ||
+        msg.includes('cancelled') ||
+        msg.includes('canceled') ||
+        e?.code === 'auth/popup-closed-by-user' ||
+        e?.code === 'USER_CANCELLED'
+      ) {
+        return { success: false, message: 'Google sign in was cancelled.' };
+      }
+      if (msg.includes('auth/unauthorized-domain')) {
+        return {
+          success: false,
+          message: 'This domain is not authorized in Firebase Auth.',
+        };
+      }
+      return { success: false, message: safeErrorMessage(e?.message, 'Google sign in is temporarily unavailable.') };
     }
   };
 
   const loginWithApple = async () => {
     try {
       const { Capacitor } = await import('@capacitor/core');
-      let appleName = '';
-      let appleEmail = '';
-      let appleUserId = '';
       let identityToken = '';
+      let firebaseIdToken = '';
 
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
         const { SignInWithApple } = await import('@capacitor-community/apple-sign-in');
@@ -163,33 +319,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           redirectURI: 'https://recars.in',
           scopes: 'email name',
         });
-
-        appleUserId = res.response.user || '';
         identityToken = res.response.identityToken || '';
-
-        if (res.response.givenName || res.response.familyName) {
-          appleName = [res.response.givenName, res.response.familyName].filter(Boolean).join(' ');
-        }
-        if (res.response.email) {
-          appleEmail = res.response.email;
-        }
-
-        // Decode identityToken JWT payload if email was not supplied (e.g. repeat sign-ins)
-        if (!appleEmail && identityToken) {
-          try {
-            const parts = identityToken.split('.');
-            if (parts.length >= 2) {
-              const decoded = JSON.parse(atob(parts[1]));
-              if (decoded?.email) {
-                appleEmail = decoded.email;
-              }
-            }
-          } catch {
-            // ignore jwt decode error
-          }
-        }
       } else {
-        // Web / browser fallback with Firebase Auth
         const { OAuthProvider, signInWithPopup } = await import('firebase/auth');
         const { auth } = await import('./firebase');
         const appleProvider = new OAuthProvider('apple.com');
@@ -197,56 +328,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         appleProvider.addScope('name');
 
         const cred = await signInWithPopup(auth, appleProvider);
-        const appleUser = cred.user;
-        appleUserId = appleUser.uid;
-        appleEmail = appleUser.email || '';
-        appleName = appleUser.displayName || '';
+        firebaseIdToken = await cred.user.getIdToken();
       }
 
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           action: 'apple',
-          appleUserId,
-          name: appleName,
-          email: appleEmail,
           identityToken,
+          firebaseIdToken,
         }),
       });
 
       const data = await res.json();
-      if (data.success && data.user) {
-        setUser(data.user);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data.user));
+      if (data.success && data.user && data.token) {
+        persistSession(data.user, data.token);
         setIsAuthModalOpen(false);
         return { success: true };
       }
       return { success: false, message: safeErrorMessage(data.error, 'Apple sign in failed. Please try again.') };
     } catch (e: any) {
-      console.error('Apple Auth Error:', e);
-      const msg = e?.message || '';
+      const msg = (e?.message || String(e) || '').toLowerCase();
       if (msg.includes('canceled') || msg.includes('cancelled') || e?.code === '1001') {
         return { success: false, message: 'Apple sign in was cancelled.' };
       }
-      return { success: false, message: safeErrorMessage(msg, 'Apple sign in is temporarily unavailable.') };
+      return { success: false, message: safeErrorMessage(e?.message, 'Apple sign in is temporarily unavailable.') };
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     setUser(null);
+    setAuthToken(null);
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    try {
+      await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {}
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        authToken,
         isAuthModalOpen,
         authMode,
         openLogin,
         openSignup,
         closeAuthModal,
+        sendOtp,
         login,
         signup,
         loginWithGoogle,

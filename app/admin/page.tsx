@@ -701,18 +701,19 @@ export default function AdminDashboardPage() {
     setAdminAuthError(null);
     setIsAdminLoggingIn(true);
     try {
-      const { signInWithPopup } = await import('firebase/auth');
+      const { signInWithPopup, GoogleAuthProvider } = await import('firebase/auth');
       const { auth, googleProvider } = await import('@/lib/firebase');
       const cred = await signInWithPopup(auth, googleProvider);
-      const googleUser = cred.user;
+      const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+      const firebaseIdToken = await cred.user.getIdToken();
 
       const res = await fetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'google_admin',
-          email: googleUser.email,
-          name: googleUser.displayName || 'Recars Administrator',
+          idToken: oauthCred?.idToken || '',
+          firebaseIdToken,
         }),
       });
       const data = await res.json();

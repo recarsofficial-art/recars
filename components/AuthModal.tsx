@@ -62,7 +62,7 @@ function sanitizeErrorMessage(msg?: string | null): string {
 }
 
 export default function AuthModal() {
-  const { isAuthModalOpen, closeAuthModal, authMode, login, signup, loginWithGoogle, loginWithApple } = useAuth();
+  const { isAuthModalOpen, closeAuthModal, authMode, sendOtp, login, signup, loginWithGoogle, loginWithApple } = useAuth();
   const [tab, setTab] = useState<'login' | 'signup'>(authMode);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [appleLoading, setAppleLoading] = useState(false);
@@ -72,6 +72,8 @@ export default function AuthModal() {
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginOtp, setLoginOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpInfo, setOtpInfo] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
@@ -80,6 +82,8 @@ export default function AuthModal() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('Warangal');
+  const [signupOtp, setSignupOtp] = useState('');
+  const [signupOtpSent, setSignupOtpSent] = useState(false);
   const [signupLoading, setSignupLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
 
@@ -98,7 +102,26 @@ export default function AuthModal() {
 
   if (!isAuthModalOpen) return null;
 
-  const isBusy = loginLoading || signupLoading || googleLoading || appleLoading;
+  const isBusy = loginLoading || signupLoading || googleLoading || appleLoading || otpSending;
+
+  const handleSendLoginOtp = async () => {
+    if (isBusy) return;
+    if (!loginIdentifier.trim()) {
+      setLoginError('Please enter your email address or mobile number.');
+      return;
+    }
+    setOtpSending(true);
+    setLoginError(null);
+    setOtpInfo(null);
+    const res = await sendOtp(loginIdentifier.trim(), 'login');
+    setOtpSending(false);
+    if (res.success) {
+      setOtpSent(true);
+      setOtpInfo(res.message || 'Verification code sent.');
+    } else {
+      setLoginError(res.message || 'Could not send verification code.');
+    }
+  };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,12 +130,36 @@ export default function AuthModal() {
       setLoginError('Please enter your mobile number or email address.');
       return;
     }
+    if (!loginOtp.trim()) {
+      await handleSendLoginOtp();
+      return;
+    }
     setLoginLoading(true);
     setLoginError(null);
-    const res = await login(loginIdentifier.trim(), loginOtp);
+    const res = await login(loginIdentifier.trim(), loginOtp.trim());
     setLoginLoading(false);
     if (!res.success) {
       setLoginError(sanitizeErrorMessage(res.message));
+    }
+  };
+
+  const handleSendSignupOtp = async () => {
+    if (isBusy) return;
+    const target = email.trim() || phone.trim();
+    if (!target) {
+      setSignupError('Please enter an email address or mobile number first.');
+      return;
+    }
+    setOtpSending(true);
+    setSignupError(null);
+    setOtpInfo(null);
+    const res = await sendOtp(target, 'login');
+    setOtpSending(false);
+    if (res.success) {
+      setSignupOtpSent(true);
+      setOtpInfo(res.message || 'Verification code sent.');
+    } else {
+      setSignupError(res.message || 'Could not send verification code.');
     }
   };
 
@@ -127,6 +174,10 @@ export default function AuthModal() {
       setSignupError('Please provide either a mobile number or email.');
       return;
     }
+    if (!signupOtp.trim()) {
+      await handleSendSignupOtp();
+      return;
+    }
     setSignupLoading(true);
     setSignupError(null);
     const res = await signup({
@@ -134,6 +185,7 @@ export default function AuthModal() {
       phone: phone.trim(),
       email: email.trim(),
       city: city || 'Warangal',
+      otp: signupOtp.trim(),
     });
     setSignupLoading(false);
     if (!res.success) {
@@ -184,7 +236,7 @@ export default function AuthModal() {
         className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#E5E7EB] overflow-hidden animate-in zoom-in-95 duration-200"
       >
         {/* Top Header Banner with Spinny style accent */}
-        <div className="bg-gradient-to-r from-[#FFF0F3] to-[#FFF8F9] p-6 pb-4 border-b border-[#FFD6DF]/60 relative">
+        <div className="bg-gradient-to-r from-[#FAF5E8] to-[#FFF8F9] p-6 pb-4 border-b border-[#EADBAC]/60 relative">
           <button
             onClick={closeAuthModal}
             className="absolute top-4 right-4 p-2 rounded-full text-gray-400 hover:text-black hover:bg-white transition-colors cursor-pointer"
@@ -194,7 +246,7 @@ export default function AuthModal() {
 
           <div className="flex items-center justify-between mb-3 pr-8">
             <Logo size="sm" variant="horizontal" />
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[#E5325C] text-[10px] font-extrabold uppercase tracking-wider border border-[#FFD6DF] shadow-2xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[#D4A338] text-[10px] font-extrabold uppercase tracking-wider border border-[#EADBAC] shadow-2xs">
               <Shield className="w-3 h-3" />
               <span>Verified Account</span>
             </span>
@@ -218,7 +270,7 @@ export default function AuthModal() {
               }}
               className={`flex-1 py-2 text-xs font-semibold font-btn tracking-rounded rounded-lg transition-all cursor-pointer ${
                 tab === 'login'
-                  ? 'bg-[#E5325C] text-white shadow-xs'
+                  ? 'bg-[#181614] text-white border border-[#D4A338]/40 shadow-xs'
                   : 'text-gray-600 hover:text-black'
               }`}
             >
@@ -231,7 +283,7 @@ export default function AuthModal() {
               }}
               className={`flex-1 py-2 text-xs font-semibold font-btn tracking-rounded rounded-lg transition-all cursor-pointer ${
                 tab === 'signup'
-                  ? 'bg-[#E5325C] text-white shadow-xs'
+                  ? 'bg-[#181614] text-white border border-[#D4A338]/40 shadow-xs'
                   : 'text-gray-600 hover:text-black'
               }`}
             >
@@ -310,35 +362,56 @@ export default function AuthModal() {
                     placeholder="Enter 10-digit mobile number or email"
                     value={loginIdentifier}
                     onChange={(e) => setLoginIdentifier(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
                   />
                 </div>
               </div>
 
               <div>
-                <div className="mb-1.5">
+                <div className="mb-1.5 flex items-center justify-between">
                   <label className="text-xs font-bold text-[#101216]">
-                    Security Passcode / OTP
+                    Verification Code (OTP)
                   </label>
+                  <button
+                    type="button"
+                    onClick={handleSendLoginOtp}
+                    disabled={isBusy}
+                    className="text-[11px] font-bold text-[#D4A338] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {otpSending ? 'Sending...' : otpSent ? 'Resend Code' : 'Send Code'}
+                  </button>
                 </div>
+                {otpInfo && (
+                  <p className="text-[11px] text-emerald-700 font-semibold mb-1.5">{otpInfo}</p>
+                )}
                 <div className="relative">
                   <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={6}
                     value={loginOtp}
                     onChange={(e) => setLoginOtp(e.target.value)}
-                    placeholder="Enter 4-digit OTP"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-mono font-bold text-gray-900 bg-[#F8F9FA]"
+                    placeholder="Enter 6-digit OTP"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-mono font-bold text-gray-900 bg-[#F8F9FA]"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                disabled={loginLoading}
-                className="w-full py-3 rounded-xl bg-[#E5325C] hover:bg-[#D4264E] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                disabled={loginLoading || otpSending}
+                className="w-full py-3 rounded-xl bg-[#181614] hover:bg-[#252320] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                <span>{loginLoading ? 'Verifying Account...' : 'Sign In to Recars'}</span>
+                <span>
+                  {otpSending
+                    ? 'Sending Code...'
+                    : loginLoading
+                    ? 'Verifying Account...'
+                    : loginOtp.trim()
+                    ? 'Verify & Sign In'
+                    : 'Send Verification Code'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -362,7 +435,7 @@ export default function AuthModal() {
                     placeholder="Enter your full name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
                   />
                 </div>
               </div>
@@ -382,7 +455,7 @@ export default function AuthModal() {
                     placeholder="10-digit phone number"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full pl-12 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-mono font-medium text-gray-900 bg-[#F8F9FA]"
+                    className="w-full pl-12 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-mono font-medium text-gray-900 bg-[#F8F9FA]"
                   />
                 </div>
               </div>
@@ -398,7 +471,7 @@ export default function AuthModal() {
                     placeholder="e.g. javed@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
                   />
                 </div>
               </div>
@@ -412,7 +485,7 @@ export default function AuthModal() {
                   <select
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-bold text-gray-900 bg-[#F8F9FA] cursor-pointer"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-bold text-gray-900 bg-[#F8F9FA] cursor-pointer"
                   >
                     {CITIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -421,12 +494,46 @@ export default function AuthModal() {
                 </div>
               </div>
 
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#101216]">
+                    Verification Code (OTP)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSendSignupOtp}
+                    disabled={isBusy}
+                    className="text-[11px] font-bold text-[#D4A338] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {otpSending ? 'Sending...' : signupOtpSent ? 'Resend Code' : 'Send Code'}
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Enter 6-digit verification code"
+                    value={signupOtp}
+                    onChange={(e) => setSignupOtp(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-mono font-bold text-gray-900 bg-[#F8F9FA]"
+                  />
+                </div>
+              </div>
+
               <button
                 type="submit"
-                disabled={signupLoading}
-                className="w-full py-3 rounded-xl bg-[#E5325C] hover:bg-[#D4264E] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
+                disabled={signupLoading || otpSending}
+                className="w-full py-3 rounded-xl bg-[#181614] hover:bg-[#252320] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
               >
-                <span>{signupLoading ? 'Creating Account in Supabase...' : 'Create Account & Continue'}</span>
+                <span>
+                  {signupLoading
+                    ? 'Verifying & Creating Account...'
+                    : signupOtp.trim()
+                    ? 'Verify & Create Account'
+                    : 'Send Verification Code'}
+                </span>
                 <Sparkles className="w-4 h-4" />
               </button>
             </form>
@@ -435,8 +542,8 @@ export default function AuthModal() {
           <div className="text-center pt-2">
             <p className="text-[11px] text-gray-400">
               By proceeding, you agree to Recars&apos;{' '}
-              <span className="text-[#E5325C] font-semibold cursor-pointer">Terms of Service</span> and{' '}
-              <span className="text-[#E5325C] font-semibold cursor-pointer">Privacy Policy</span>.
+              <span className="text-[#D4A338] font-semibold cursor-pointer">Terms of Service</span> and{' '}
+              <span className="text-[#D4A338] font-semibold cursor-pointer">Privacy Policy</span>.
             </p>
           </div>
         </div>

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Shield, Phone, Mail, User, MapPin, Sparkles } from 'lucide-react';
+import { Shield, Lock, Mail, User, MapPin, Sparkles } from 'lucide-react';
 import Logo from '@/components/Logo';
 import Footer from '@/components/Footer';
 import { useAuth } from '@/lib/authContext';
@@ -13,11 +13,15 @@ import { Capacitor } from '@capacitor/core';
 
 export default function SignupPage() {
   const router = useRouter();
-  const { signup, loginWithGoogle, loginWithApple, user } = useAuth();
+  const { sendOtp, signup, loginWithGoogle, loginWithApple, user } = useAuth();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('Warangal');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpInfo, setOtpInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [appleLoading, setAppleLoading] = useState(false);
@@ -32,9 +36,30 @@ export default function SignupPage() {
     }
   }, []);
 
-  if (user) {
-    router.push('/account');
-  }
+  useEffect(() => {
+    if (user) {
+      router.push('/account');
+    }
+  }, [user, router]);
+
+  const handleSendOtp = async () => {
+    const target = email.trim() || phone.trim();
+    if (!target) {
+      setError('Please enter your email address or mobile number.');
+      return;
+    }
+    setOtpSending(true);
+    setError(null);
+    setOtpInfo(null);
+    const res = await sendOtp(target, 'login');
+    setOtpSending(false);
+    if (res.success) {
+      setOtpSent(true);
+      setOtpInfo(res.message || 'Verification code sent.');
+    } else {
+      setError(res.message || 'Could not send verification code.');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +71,10 @@ export default function SignupPage() {
       setError('Please provide a mobile number or email.');
       return;
     }
+    if (!otp.trim()) {
+      await handleSendOtp();
+      return;
+    }
     setLoading(true);
     setError(null);
     const res = await signup({
@@ -53,6 +82,7 @@ export default function SignupPage() {
       phone: phone.trim(),
       email: email.trim(),
       city: city || 'Warangal',
+      otp: otp.trim(),
     });
     setLoading(false);
     if (res.success) {
@@ -87,12 +117,12 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FA]">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F7]">
       <header className="bg-white border-b border-[#E5E7EB] py-4 px-6 flex items-center justify-between">
         <Logo size="md" showTagline={false} />
         <Link
           href="/"
-          className="text-xs font-bold text-gray-600 hover:text-[#E5325C]"
+          className="text-xs font-bold text-gray-600 hover:text-[#D4A338]"
         >
           ← Back to Marketplace
         </Link>
@@ -100,8 +130,8 @@ export default function SignupPage() {
 
       <main className="flex-1 flex items-center justify-center p-4 py-12">
         <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-[#E5E7EB] overflow-hidden">
-          <div className="bg-gradient-to-r from-[#FFF0F3] to-[#FFF8F9] p-6 border-b border-[#FFD6DF]/60">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[#E5325C] text-[10px] font-extrabold uppercase tracking-wider border border-[#FFD6DF] shadow-2xs">
+          <div className="bg-gradient-to-r from-[#FAF5E8] to-[#FFF8F9] p-6 border-b border-[#EADBAC]/60">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[#D4A338] text-[10px] font-extrabold uppercase tracking-wider border border-[#EADBAC] shadow-2xs">
               <Shield className="w-3 h-3" />
               <span>Create Account</span>
             </span>
@@ -167,7 +197,7 @@ export default function SignupPage() {
                     placeholder="Enter your full name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-medium text-gray-900 bg-[#FAF9F7]"
                   />
                 </div>
               </div>
@@ -187,7 +217,7 @@ export default function SignupPage() {
                     placeholder="10-digit phone number"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full pl-12 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-mono font-medium text-gray-900 bg-[#F8F9FA]"
+                    className="w-full pl-12 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-mono font-medium text-gray-900 bg-[#FAF9F7]"
                   />
                 </div>
               </div>
@@ -203,7 +233,7 @@ export default function SignupPage() {
                     placeholder="e.g. javed@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-medium text-gray-900 bg-[#F8F9FA]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-medium text-gray-900 bg-[#FAF9F7]"
                   />
                 </div>
               </div>
@@ -217,7 +247,7 @@ export default function SignupPage() {
                   <select
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#E5325C] text-xs font-bold text-gray-900 bg-[#F8F9FA] cursor-pointer"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-bold text-gray-900 bg-[#FAF9F7] cursor-pointer"
                   >
                     {CITIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -226,12 +256,51 @@ export default function SignupPage() {
                 </div>
               </div>
 
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#101216]">
+                    Verification Code (OTP)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSendOtp}
+                    disabled={otpSending || loading}
+                    className="text-[11px] font-bold text-[#D4A338] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {otpSending ? 'Sending...' : otpSent ? 'Resend Code' : 'Send Code'}
+                  </button>
+                </div>
+                {otpInfo && (
+                  <p className="text-[11px] text-emerald-700 font-semibold mb-1.5">{otpInfo}</p>
+                )}
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Enter 6-digit verification code"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E5E7EB] focus:outline-none focus:border-[#D4A338] text-xs font-mono font-bold text-gray-900 bg-[#FAF9F7]"
+                  />
+                </div>
+              </div>
+
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full py-3 rounded-xl bg-[#E5325C] hover:bg-[#D4264E] text-white font-semibold font-btn tracking-rounded text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
+                disabled={loading || otpSending}
+                className="w-full py-3 rounded-xl bg-[#181614] hover:bg-[#252320] text-white font-semibold font-btn tracking-rounded text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
               >
-                <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
+                <span>
+                  {otpSending
+                    ? 'Sending Code...'
+                    : loading
+                    ? 'Creating Account...'
+                    : otp.trim()
+                    ? 'Verify & Create Account'
+                    : 'Send Verification Code'}
+                </span>
                 <Sparkles className="w-4 h-4" />
               </button>
             </form>
@@ -239,7 +308,7 @@ export default function SignupPage() {
             <div className="text-center pt-2 border-t border-gray-100 font-body">
               <p className="text-xs text-gray-600">
                 Already have an account?{' '}
-                <Link href="/login" className="text-[#E5325C] font-semibold font-heading hover:underline">
+                <Link href="/login" className="text-[#D4A338] font-semibold font-heading hover:underline">
                   Sign In
                 </Link>
               </p>

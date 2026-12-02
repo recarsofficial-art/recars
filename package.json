@@ -11,13 +11,16 @@
     "optimize:images": "npx tsx scripts/optimize-existing-images.ts --dry-run",
     "optimize:images:apply": "npx tsx scripts/optimize-existing-images.ts --execute",
     "mobile:assets": "node scripts/generate-app-assets.js",
+    "mobile:export": "npx next build --webpack && node scripts/export-mobile-bundle.js && cap sync",
     "mobile:sync": "cap sync",
+    "android:run": "cd android && ./gradlew assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk && adb shell am start -n in.recars.app/.MainActivity",
     "mobile:build:android": "cd android && ./gradlew assembleDebug assembleRelease bundleRelease",
     "mobile:build:ios:sim": "xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -configuration Debug clean build CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO",
     "mobile:build:ios:archive": "mkdir -p ios/build && xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS' -archivePath ios/build/Recars.xcarchive archive CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO"
   },
   "dependencies": {
     "@capacitor-community/apple-sign-in": "^7.1.0",
+    "@capgo/capacitor-social-login": "^8.7.7",
     "@supabase/supabase-js": "^2.117.3",
     "firebase": "^13.0.0",
     "lucide-react": "^1.55.0",
@@ -39,6 +42,7 @@
     "@capacitor/network": "^8.0.1",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",
@@ -49,6 +53,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
     "firebase-tools": "^15.33.0",
+    "postcss": "^8.5.32",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

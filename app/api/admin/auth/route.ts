@@ -1,19 +1,22 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { signAdminSession, verifyAdminRequest, checkRateLimit, getClientIp } from '@/lib/security';
-
-const DEFAULT_ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'Recars.in@gmail.com';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'AdminRecars@2026';
+import {
+  signAdminSession,
+  verifyAdminRequest,
+  verifyFirebaseIdToken,
+  verifyGoogleIdToken,
+  checkRateLimit,
+  getClientIp,
+} from '@/lib/security';
 
 function getAllowedAdminEmails(): string[] {
   const envList = process.env.ADMIN_ALLOWED_EMAILS || '';
+  const defaultEmail = process.env.ADMIN_EMAIL || '';
   const parsed = envList
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-  parsed.push(DEFAULT_ADMIN_EMAIL.toLowerCase());
-  parsed.push('recars.in@gmail.com');
+  if (defaultEmail) parsed.push(defaultEmail.toLowerCase().trim());
   return Array.from(new Set(parsed));
 }
 
@@ -70,12 +73,20 @@ export async function POST(request: Request) {
     }
 
     if (action === 'login') {
+      const configuredAdminPassword = process.env.ADMIN_PASSWORD;
+      if (!configuredAdminPassword) {
+        return NextResponse.json(
+          { success: false, error: 'Admin password login is not configured on the server.' },
+          { status: 503 }
+        );
+      }
+
       const inputEmail = (email || '').trim().toLowerCase();
       const inputPassword = (password || '').trim();
 
       const allowedEmails = getAllowedAdminEmails();
       const isAllowedEmail = allowedEmails.includes(inputEmail);
-      const isValidPassword = inputPassword === ADMIN_PASSWORD;
+      const isValidPassword = inputPassword.length > 0 && inputPassword === configuredAdminPassword;
 
       if (!isAllowedEmail || !isValidPassword) {
         return NextResponse.json(
@@ -115,8 +126,22 @@ export async function POST(request: Request) {
     }
 
     if (action === 'google_admin') {
-      const inputEmail = (email || '').trim().toLowerCase();
-      const inputName = (name || '').trim();
+      const idToken = typeof body.idToken === 'string' ? body.idToken : '';
+      const firebaseIdToken = typeof body.firebaseIdToken === 'string' ? body.firebaseIdToken : '';
+
+      const verifiedIdentity =
+        (idToken ? await verifyGoogleIdToken(idToken) : null) ||
+        (firebaseIdToken ? await verifyFirebaseIdToken(firebaseIdToken) : null);
+
+      if (!verifiedIdentity || !verifiedIdentity.email || !verifiedIdentity.emailVerified) {
+        return NextResponse.json(
+          { success: false, error: 'Verified Google ID token is required for administrator authentication.' },
+          { status: 401 }
+        );
+      }
+
+      const inputEmail = verifiedIdentity.email.toLowerCase();
+      const inputName = verifiedIdentity.name;
 
       const allowedEmails = getAllowedAdminEmails();
       const isAllowed = allowedEmails.includes(inputEmail);

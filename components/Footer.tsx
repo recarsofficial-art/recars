@@ -4,7 +4,7 @@ import Logo from './Logo';
 
 export default function Footer() {
   return (
-    <footer className="bg-[#F8F9FA] text-[#101216] border-t border-gray-200 pt-12 pb-12">
+    <footer className="bg-[#FAF9F7] text-[#101216] border-t border-gray-200 pt-12 pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Main Footer Links */}
         <div className="grid grid-cols-1 md:grid-cols-5 gap-10 pb-12 border-b border-gray-200">
@@ -20,8 +20,8 @@ export default function Footer() {
             
             <div className="pt-2 space-y-2.5 text-xs text-gray-600">
               <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-[#E5325C]" />
-                <a href="tel:+919908796677" className="hover:text-[#E5325C] transition-colors font-medium">
+                <Phone className="w-3.5 h-3.5 text-[#D4A338]" />
+                <a href="tel:+919908796677" className="hover:text-[#D4A338] transition-colors font-medium">
                   Customer Care: +91 99087 96677 (9 AM – 9 PM)
                 </a>
                 <span className="text-gray-300">|</span>
@@ -35,13 +35,13 @@ export default function Footer() {
                 </a>
               </div>
               <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#E5325C]" />
-                <a href="mailto:Recars.in@gmail.com" className="hover:text-[#E5325C] transition-colors font-medium">
+                <Mail className="w-3.5 h-3.5 text-[#D4A338]" />
+                <a href="mailto:Recars.in@gmail.com" className="hover:text-[#D4A338] transition-colors font-medium">
                   Support: Recars.in@gmail.com
                 </a>
               </div>
               <div className="flex items-center gap-2">
-                <MapPin className="w-3.5 h-3.5 text-[#E5325C]" />
+                <MapPin className="w-3.5 h-3.5 text-[#D4A338]" />
                 <span>Recars Hub: Naimnagar, Hanamkonda, Warangal, Telangana - 506001</span>
               </div>
             </div>
@@ -53,12 +53,12 @@ export default function Footer() {
               Explore Marketplace
             </h5>
             <ul className="space-y-2.5 text-xs text-gray-600">
-              <li><Link href="/buy" className="hover:text-[#E5325C] transition-colors">Browse All Cars</Link></li>
-              <li><Link href="/buy?type=SUV" className="hover:text-[#E5325C] transition-colors">Used SUVs</Link></li>
-              <li><Link href="/buy?type=Sedan" className="hover:text-[#E5325C] transition-colors">Used Sedans</Link></li>
-              <li><Link href="/buy?type=Hatchback" className="hover:text-[#E5325C] transition-colors">Used Hatchbacks</Link></li>
-              <li><Link href="/buy?type=Electric" className="hover:text-[#E5325C] transition-colors">Electric Vehicles</Link></li>
-              <li><Link href="/buy?type=Luxury" className="hover:text-[#E5325C] transition-colors">Luxury Collection</Link></li>
+              <li><Link href="/buy" className="hover:text-[#D4A338] transition-colors">Browse All Cars</Link></li>
+              <li><Link href="/buy?type=SUV" className="hover:text-[#D4A338] transition-colors">Used SUVs</Link></li>
+              <li><Link href="/buy?type=Sedan" className="hover:text-[#D4A338] transition-colors">Used Sedans</Link></li>
+              <li><Link href="/buy?type=Hatchback" className="hover:text-[#D4A338] transition-colors">Used Hatchbacks</Link></li>
+              <li><Link href="/buy?type=Electric" className="hover:text-[#D4A338] transition-colors">Electric Vehicles</Link></li>
+              <li><Link href="/buy?type=Luxury" className="hover:text-[#D4A338] transition-colors">Luxury Collection</Link></li>
             </ul>
           </div>
 
@@ -68,28 +68,31 @@ export default function Footer() {
               Sell & Services
             </h5>
             <ul className="space-y-2.5 text-xs text-gray-600">
-              <li><Link href="/?finder=true" className="hover:text-[#E5325C] text-[#E5325C] font-semibold transition-colors">Let Us Find Your Car 🔍</Link></li>
-              <li><Link href="/pdi" className="hover:text-[#E5325C] text-[#E5325C] font-semibold transition-colors">Pre-Delivery Inspection (PDI) 🚗</Link></li>
-              <li><Link href="/car-care" className="hover:text-[#E5325C] text-emerald-700 font-semibold transition-colors">Car Care & PPF Detailing ✨</Link></li>
-              <li><Link href="/sell" className="hover:text-[#E5325C] transition-colors">Sell Your Car</Link></li>
-              <li><Link href="/sell" className="hover:text-[#E5325C] transition-colors">Doorstep Inspection (₹999)</Link></li>
-              <li><Link href="/why-recars#inspection" className="hover:text-[#E5325C] transition-colors">28+ Point Inspection</Link></li>
-              <li><Link href="/finance" className="hover:text-[#E5325C] transition-colors">Car Loan & EMI Calculator</Link></li>
-              <li><Link href="/insurance" className="hover:text-[#E5325C] transition-colors">Comprehensive Insurance</Link></li>
-              <li><Link href="/why-recars#rc-transfer" className="hover:text-[#E5325C] transition-colors">RC Transfer Assistance</Link></li>
+              <li><Link href="/?finder=true" className="hover:text-[#D4A338] text-[#D4A338] font-semibold transition-colors">Let Us Find Your Car 🔍</Link></li>
+              <li><Link href="/pdi" className="hover:text-[#D4A338] text-[#D4A338] font-semibold transition-colors">Pre-Delivery Inspection (PDI) 🚗</Link></li>
+              <li><Link href="/car-care" className="hover:text-[#D4A338] text-emerald-700 font-semibold transition-colors">Car Care & PPF Detailing ✨</Link></li>
+              <li><Link href="/sell" className="hover:text-[#D4A338] transition-colors">Sell Your Car</Link></li>
+              <li><Link href="/sell" className="hover:text-[#D4A338] transition-colors">Doorstep Inspection (₹999)</Link></li>
+              <li><Link href="/why-recars#inspection" className="hover:text-[#D4A338] transition-colors">28+ Point Inspection</Link></li>
+              <li><Link href="/finance" className="hover:text-[#D4A338] transition-colors">Car Loan & EMI Calculator</Link></li>
+              <li><Link href="/insurance" className="hover:text-[#D4A338] transition-colors">Comprehensive Insurance</Link></li>
+              <li><Link href="/why-recars#rc-transfer" className="hover:text-[#D4A338] transition-colors">RC Transfer Assistance</Link></li>
             </ul>
           </div>
 
           {/* Company */}
           <div>
             <h5 className="text-xs font-bold uppercase tracking-wider text-[#101216] mb-4">
-              Company & Hubs
+              Company & Legal
             </h5>
             <ul className="space-y-2.5 text-xs text-gray-600">
-              <li><Link href="/why-recars" className="hover:text-[#E5325C] transition-colors">Why Choose Recars</Link></li>
-              <li><Link href="/buy?city=Warangal" className="hover:text-[#E5325C] font-bold text-amber-700 transition-colors">Cars in Warangal (Official Hub) ⭐</Link></li>
-              <li><Link href="/account" className="hover:text-[#E5325C] transition-colors">Customer Portal</Link></li>
-              <li><Link href="/admin" className="hover:text-[#E5325C] transition-colors">Admin Dashboard</Link></li>
+              <li><Link href="/why-recars" className="hover:text-[#D4A338] transition-colors">Why Choose Recars</Link></li>
+              <li><Link href="/buy?city=Warangal" className="hover:text-[#D4A338] font-bold text-amber-700 transition-colors">Cars in Warangal (Official Hub) ⭐</Link></li>
+              <li><Link href="/account" className="hover:text-[#D4A338] transition-colors">Customer Portal</Link></li>
+              <li><Link href="/privacy" className="hover:text-[#D4A338] transition-colors">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="hover:text-[#D4A338] transition-colors">Terms of Service</Link></li>
+              <li><Link href="/delete-account" className="text-rose-600 hover:text-rose-700 font-semibold transition-colors">Delete Account</Link></li>
+              <li><Link href="/admin" className="hover:text-[#D4A338] transition-colors">Admin Dashboard</Link></li>
             </ul>
           </div>
         </div>
@@ -97,11 +100,12 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col md:flex-row items-center justify-between text-[11px] text-gray-500 gap-4">
           <p>© 2026 Recars Technologies Private Limited. All rights reserved.</p>
-          <div className="flex items-center space-x-6">
-            <Link href="#" className="hover:text-[#E5325C] transition-colors">Privacy Policy</Link>
-            <Link href="#" className="hover:text-[#E5325C] transition-colors">Terms of Service</Link>
-            <Link href="#" className="hover:text-[#E5325C] transition-colors">Inspection Policy</Link>
-            <Link href="#" className="hover:text-[#E5325C] transition-colors">Fair Price Guarantee</Link>
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <Link href="/privacy" className="hover:text-[#D4A338] transition-colors">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-[#D4A338] transition-colors">Terms of Service</Link>
+            <Link href="/delete-account" className="text-rose-600 hover:text-rose-700 font-medium transition-colors">Delete Account</Link>
+            <Link href="/why-recars#inspection" className="hover:text-[#D4A338] transition-colors">Inspection Policy</Link>
+            <Link href="/why-recars" className="hover:text-[#D4A338] transition-colors">Fair Price Guarantee</Link>
           </div>
         </div>
       </div>
